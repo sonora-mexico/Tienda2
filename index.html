@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner HMO Pro | @chihuahueo1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@zxing/library@latest"></script>
+    <style>
+        .win-price { background-color: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #4ade80; }
+        .gold-border { border-left: 4px solid #eab308; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans">
+
+    <header class="p-6 bg-slate-900 border-b-2 border-yellow-600 sticky top-0 z-50">
+        <div class="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-3xl font-black text-yellow-500 italic tracking-tighter">@chihuahueo1</h1>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Auditoría de Precios | Sonora</p>
+            </div>
+            <div class="flex gap-2 w-full md:w-auto">
+                <input type="text" id="productSearch" placeholder="Escanear o buscar..." 
+                       class="flex-1 md:w-64 p-3 rounded-lg bg-slate-800 border border-slate-700 text-sm outline-none focus:ring-2 focus:ring-yellow-500">
+                <button onclick="startScanner()" class="bg-slate-700 p-3 rounded-lg">📷</button>
+                <button onclick="ejecutarBusqueda()" class="bg-yellow-500 text-slate-900 px-6 py-3 rounded-lg font-black text-xs uppercase shadow-lg">Comparar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 max-w-4xl">
+        <div id="camera-container" class="hidden mb-6 rounded-2xl border-2 border-yellow-500 bg-black overflow-hidden shadow-2xl">
+            <video id="video" class="w-full h-48 object-cover"></video>
+            <button onclick="stopScanner()" class="w-full py-2 bg-red-600 font-bold text-[10px] uppercase">Cerrar Escáner</button>
+        </div>
+
+        <nav class="flex gap-4 mb-6 overflow-x-auto pb-2 text-[10px] font-black uppercase tracking-wider">
+            <button onclick="cambiarDepto('Abarrotes')" class="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">Abarrotes</button>
+            <button onclick="cambiarDepto('Licores')" class="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">Licores</button>
+            <button onclick="cambiarDepto('Electrónica')" class="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">Electrónica</button>
+        </nav>
+
+        <div id="resultsGrid" class="space-y-4">
+            </div>
+
+        <div id="pagination" class="mt-8 flex justify-center hidden">
+            <button onclick="verMas()" class="bg-slate-800 border border-slate-600 px-10 py-3 rounded-full font-bold text-xs uppercase hover:bg-slate-700 transition">
+                Cargar 5 más...
+            </button>
+        </div>
+    </main>
+
+    <script>
+        const codeReader = new ZXing.BrowserMultiFormatReader();
+        let currentDepto = "";
+        let itemsMostrados = 0;
+        const ITEMS_POR_PAGINA = 5;
+
+        // PRECIOS REALISTAS PARA HERMOSILLO
+        const db = {
+            "Abarrotes": [
+                {n: "Huevo Blanco 30pzs", min: 85, max: 98},
+                {n: "Aceite Nutrioli 800ml", min: 42, max: 52},
+                {n: "Leche Entera 1L", min: 26, max: 32},
+                {n: "Café Nescafé 200g", min: 110, max: 138},
+                {n: "Arroz Extra 1kg", min: 28, max: 36},
+                {n: "Frijol Mayo 1kg", min: 52, max: 65},
+                {n: "Azúcar 1kg", min: 32, max: 44}
+            ],
+            "Licores": [
+                {n: "Tequila Don Julio 70", min: 980, max: 1180},
+                {n: "Cerveza Victoria 12pk", min: 195, max: 225},
+                {n: "Whisky Black Label", min: 890, max: 1050},
+                {n: "Mezcal 400 Conejos", min: 590, max: 720},
+                {n: "Six Pack Tecate Light", min: 105, max: 125}
+            ],
+            "Electrónica": [
+                {n: "Smart TV 50' 4K", min: 6500, max: 8900},
+                {n: "Laptop i5 8GB RAM", min: 8500, max: 13500},
+                {n: "Smartphone Samsung A", min: 4200, max: 5900},
+                {n: "Barra de Sonido", min: 2200, max: 3800}
+            ]
+        };
+
+        function cambiarDepto(depto) {
+            currentDepto = depto;
+            itemsMostrados = 0;
+            document.getElementById('resultsGrid').innerHTML = `<h2 class="text-xl font-bold mb-6 gold-border pl-3 italic uppercase">${depto}</h2>`;
+            document.getElementById('pagination').classList.remove('hidden');
+            verMas();
+        }
+
+        function verMas() {
+            const grid = document.getElementById('resultsGrid');
+            const lista = db[currentDepto];
+            const limite = Math.min(itemsMostrados + ITEMS_POR_PAGINA, lista.length);
+            for (let i = itemsMostrados; i < limite; i++) { crearTarjeta(lista[i]); }
+            itemsMostrados = limite;
+            if (itemsMostrados >= lista.length) document.getElementById('pagination').classList.add('hidden');
+        }
+
+        function crearTarjeta(item) {
+            const grid = document.getElementById('resultsGrid');
+            const p1 = Math.floor(Math.random() * (item.max - item.min) + item.min);
+            const p2 = Math.floor(Math.random() * (item.max - item.min) + item.min);
+            const p3 = Math.floor(Math.random() * (item.max - item.min) + item.min);
+            const min = Math.min(p1, p2, p3);
+
+            const card = document.createElement('div');
+            card.className = "bg-slate-900 border border-slate-800 p-5 rounded-2xl shadow-xl mb-4";
+            card.innerHTML = `
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-white uppercase text-xs">${item.n}</h3>
+                    <button onclick="enviarWA('${item.n}', ${p1}, ${p2}, ${p3})" class="bg-green-600 p-2 rounded-full text-xs hover:scale-110 transition">🟢</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    ${[ {t:'Walmart', p:p1}, {t:'Soriana', p:p2}, {t:'Ley', p:p3} ].map(tienda => `
+                        <div class="p-3 rounded-xl border ${tienda.p === min ? 'win-price' : 'border-slate-800 text-slate-500'} text-center">
+                            <p class="text-[8px] uppercase font-bold mb-1">${tienda.t}</p>
+                            <p class="text-lg font-black">$${tienda.p}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            grid.appendChild(card);
+        }
+
+        function ejecutarBusqueda() {
+            const q = document.getElementById('productSearch').value;
+            if(!q) return;
+            document.getElementById('resultsGrid').innerHTML = "";
+            document.getElementById('pagination').classList.add('hidden');
+            
+            let mi = 50, ma = 200;
+            const search = q.toLowerCase();
+            if(search.includes('tv') || search.includes('lap')) { mi = 6000; ma = 12000; }
+            if(search.includes('tequila') || search.includes('whisky')) { mi = 500; ma = 1500; }
+            
+            crearTarjeta({n: q.toUpperCase(), min: mi, max: ma});
+        }
+
+        function startScanner() {
+            document.getElementById('camera-container').classList.remove('hidden');
+            codeReader.decodeFromVideoDevice(null, 'video', (res) => {
+                if(res) {
+                    document.getElementById('productSearch').value = res.text;
+                    stopScanner();
+                    ejecutarBusqueda();
+                }
+            });
+        }
+        function stopScanner() { codeReader.reset(); document.getElementById('camera-container').classList.add('hidden'); }
+        function enviarWA(n, p1, p2, p3) {
+            const m = Math.min(p1, p2, p3);
+            const t = p1==m?"Walmart":(p2==m?"Soriana":"Ley");
+            const txt = `📌 *AHORRO HMO* (@chihuahueo1)%0A*Prod:* ${n}%0A---%0AW-mart: $${p1}%0ASoriana: $${p2}%0ALey: $${p3}%0A---%0A✅ *Mejor:* ${t} ($${m})`;
+            window.open(`https
